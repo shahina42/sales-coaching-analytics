@@ -1,12 +1,3 @@
-"""
-app.py
--------
-Streamlit dashboard for the Sales Coaching Behavioral Analysis project,
-styled as a dark-mode sales dashboard (colored KPI cards, sidebar nav,
-clean charts, top-performers table).
-
-Run with: streamlit run app.py
-"""
 
 import streamlit as st
 import pandas as pd
@@ -32,9 +23,6 @@ TEXT_MAIN = "#F2F2F7"       # light text on dark background
 TEXT_MUTED = "#B8B8C6"
 GRID_COLOR = "#33333F"
 
-# KPI chips and the rep win-rate badge keep their original pastel
-# backgrounds, so their text stays dark for contrast against those chips
-# (not the same as the app's light-on-dark text).
 CHIP_TEXT = "#1F1F33"
 
 # ---------------------------------------------------------------
@@ -109,7 +97,7 @@ st.markdown(f"""
 </style>
 """, unsafe_allow_html=True)
 
-# Shared Plotly styling for a dark card background with light, readable text.
+
 PLOTLY_FONT = dict(color=TEXT_MAIN, size=13)
 PLOTLY_AXIS = dict(
     tickfont=dict(color=TEXT_MUTED),
@@ -119,7 +107,6 @@ PLOTLY_AXIS = dict(
 )
 
 def style_fig(fig):
-    """Apply consistent dark-theme styling to a Plotly figure."""
     fig.update_layout(
         plot_bgcolor=CARD_BG,
         paper_bgcolor=CARD_BG,

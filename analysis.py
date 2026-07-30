@@ -1,15 +1,10 @@
 """
 analysis.py
 ------------
-Takes the simulated CRM dataset (data/crm_deals.csv) and:
 1. Cleans / profiles it
 2. Engineers new behavioral features (response speed category, followup category)
 3. Aggregates by rep to compare performance
 4. Calculates correlations between behavior and deal outcomes
-
-This is the "data engineering" core of the project.
-Run directly with: python analysis.py
-(app.py imports functions from here for the dashboard)
 """
 
 import pandas as pd
@@ -35,7 +30,6 @@ def profile_data(df):
 
 
 def add_features(df):
-    """Feature engineering: turn raw numbers into readable behavior categories."""
     df = df.copy()
 
     # Response speed category
@@ -79,7 +73,7 @@ def rep_performance_summary(df):
 
 
 def behavior_segment_summary(df, category_col):
-    """Compare win rate + close speed across a behavior category (fast/medium/slow etc.)."""
+    """Compare win rate + close speed across a behavior category """
     summary = df.groupby(category_col).agg(
         total_deals=("deal_id", "count"),
         win_rate_pct=("won_flag", lambda x: round(x.mean() * 100, 1)),
@@ -89,7 +83,6 @@ def behavior_segment_summary(df, category_col):
 
 
 def key_correlations(df):
-    """Return the core correlations the problem statement is asking us to find."""
     corr_response_vs_close = df["first_response_time_hours"].corr(df["time_to_close_days"])
     corr_response_vs_win = df["first_response_time_hours"].corr(df["won_flag"])
     corr_followups_vs_win = df["num_followups"].corr(df["won_flag"])

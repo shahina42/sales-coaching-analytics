@@ -1,21 +1,14 @@
 """
 generate_data.py
 -----------------
-Generates a SIMULATED B2B sales CRM dataset
-
-realistic behavioral relationships:
 - Reps who respond faster to emails -> higher chance of winning + faster closes
 - Reps who send more follow-ups -> higher chance of winning
-- Some randomness is added so it isn't a "perfect" pattern (like real life)
-
-Output: data/crm_deals.csv
 """
 
 import pandas as pd
 import numpy as np
 import random
 
-# Make results repeatable every time we run this script
 np.random.seed(42)
 random.seed(42)
 
