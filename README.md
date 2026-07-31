@@ -8,6 +8,8 @@ identifies patterns linked to faster deal closures. This project analyzes rep be
 more successful deal closures — turning sales coaching from guesswork into a data-backed
 process.
 
+deployed Streamlit link- https://3audikkexql4qvfb4c7bdt.streamlit.app/
+
 ## Project Structure
 - `generate_data.py` — creates the simulated CRM dataset → `data/crm_deals.csv`
 - `analysis.py` — cleans data, engineers behavior categories, aggregates by rep,
