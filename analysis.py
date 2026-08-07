@@ -1,6 +1,7 @@
 """
 analysis.py
 ------------
+Takes the simulated CRM dataset (data/crm_deals.csv) and:
 1. Cleans / profiles it
 2. Engineers new behavioral features (response speed category, followup category)
 3. Aggregates by rep to compare performance
@@ -11,6 +12,12 @@ import sqlite3
 import pandas as pd
 
 DATA_PATH = "data/crm_deals.csv"
+
+
+# ==================================================================
+# PANDAS SECTION
+# ==================================================================
+
 
 def load_data(path=DATA_PATH):
     """Load the CRM dataset from CSV."""
@@ -99,9 +106,13 @@ def key_correlations(df):
 # ==================================================================
 # SQL SECTION
 # ==================================================================
-
+# Same dataset, same core questions - expressed as SQL instead of pandas.
+# Uses SQLite (Python's built-in SQL engine, no install needed) to load
+# the CSV into an in-memory database, then runs plain SQL queries against it,
+# the same way you'd query a real company database.
 
 def get_sql_connection(path=DATA_PATH):
+    """Load the CRM CSV into an in-memory SQLite database and return the connection."""
     df = pd.read_csv(path)
     conn = sqlite3.connect(":memory:")
     df.to_sql("deals", conn, index=False, if_exists="replace")
@@ -109,10 +120,12 @@ def get_sql_connection(path=DATA_PATH):
 
 
 def run_query(conn, query):
+    """Run a SQL query against the connection and return the result as a DataFrame."""
     return pd.read_sql_query(query, conn)
 
 
 def sql_response_speed_preview(conn, limit=10):
+    """SQL version of the response_speed_category feature - built with CASE WHEN."""
     query = f"""
         SELECT
             deal_id,
@@ -130,6 +143,7 @@ def sql_response_speed_preview(conn, limit=10):
 
 
 def sql_rep_performance_summary(conn):
+    """SQL version of rep_performance_summary() - GROUP BY + aggregate functions."""
     query = """
         SELECT
             rep_name,
@@ -146,6 +160,7 @@ def sql_rep_performance_summary(conn):
 
 
 def sql_behavior_segment_summary(conn):
+    """SQL version of behavior_segment_summary() - GROUP BY on a CASE WHEN category."""
     query = """
         SELECT
             CASE
@@ -173,6 +188,70 @@ def sql_top_fastest_closes(conn, limit=5):
     """
     return run_query(conn, query)
 
+
+def sql_validate_data(conn):
+    """
+    Data validation using SQL WHERE rules.
+    Flags rows that break basic business logic - e.g. negative response
+    times, negative follow-up counts, or a close time of zero or less.
+    These would be impossible in a real CRM, so any row matching these
+    rules signals a data quality problem.
+    """
+    query = """
+        SELECT deal_id, rep_name, first_response_time_hours, num_followups, time_to_close_days,
+            CASE
+                WHEN first_response_time_hours < 0 THEN 'Negative response time'
+                WHEN num_followups < 0 THEN 'Negative follow-up count'
+                WHEN time_to_close_days <= 0 THEN 'Close time is zero or negative'
+                ELSE 'Unknown issue'
+            END AS validation_issue
+        FROM deals
+        WHERE first_response_time_hours < 0
+           OR num_followups < 0
+           OR time_to_close_days <= 0;
+    """
+    return run_query(conn, query)
+
+
+def sql_generate_insight_narrative(conn):
+    """
+    Pulls the key numbers via SQL, then formats them into a plain-English
+    summary. SQL calculates the values - the sentence itself is built in
+    Python, since SQL can return numbers/text but can't construct prose.
+    """
+    fast_vs_slow_query = """
+        SELECT
+            CASE
+                WHEN first_response_time_hours <= 6 THEN 'Fast'
+                ELSE 'Slow'
+            END AS speed_group,
+            ROUND(AVG(CASE WHEN deal_outcome = 'Won' THEN 1.0 ELSE 0.0 END) * 100, 1) AS win_rate_pct
+        FROM deals
+        WHERE first_response_time_hours <= 6 OR first_response_time_hours > 24
+        GROUP BY speed_group;
+    """
+    result = run_query(conn, fast_vs_slow_query)
+
+    fast_row = result[result["speed_group"] == "Fast"]
+    slow_row = result[result["speed_group"] == "Slow"]
+
+    if fast_row.empty or slow_row.empty:
+        return "Not enough data to generate an insight narrative."
+
+    fast_rate = fast_row["win_rate_pct"].values[0]
+    slow_rate = slow_row["win_rate_pct"].values[0]
+
+    narrative = (
+        f"Reps who respond to first emails within 6 hours win {fast_rate}% of deals, "
+        f"compared to only {slow_rate}% for reps who take over 24 hours to respond. "
+        f"Faster response time is the single biggest behavior linked to winning deals."
+    )
+    return narrative
+
+
+# ==================================================================
+# MAIN - runs both the pandas and SQL analysis when this file is executed directly
+# ==================================================================
 if __name__ == "__main__":
     # ---- Pandas analysis ----
     df = load_data()
@@ -208,5 +287,15 @@ if __name__ == "__main__":
 
     print("\n--- Top 5 Fastest-Closing Deals via SQL ORDER BY ---")
     print(sql_top_fastest_closes(conn))
+
+    print("\n--- Data Validation Check via SQL WHERE Rules ---")
+    validation_issues = sql_validate_data(conn)
+    if validation_issues.empty:
+        print("No validation issues found - all rows pass business rules.")
+    else:
+        print(validation_issues)
+
+    print("\n--- Auto-Generated Insight Narrative (SQL + Python) ---")
+    print(sql_generate_insight_narrative(conn))
 
     conn.close()
